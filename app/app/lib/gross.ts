@@ -1,20 +1,23 @@
 /**
- * Helpers for gross vs net cost presentation.
+ * Helpers for on-demand vs amortized cost presentation.
  *
- * "Gross" is the pre-credit/discount (on-demand) cost; "net" is the cost
- * after AWS credits, RI/Savings Plan amortization, and discount programs.
- * Gross fields are optional — older data only carries net values, in which
- * case gross falls back to net.
+ * Both figures are collected with AWS credits and refunds excluded, so a
+ * credit-covered account reports the cost of the usage it consumed.
+ *
+ * "Gross" is the on-demand cost (UnblendedCost); "net" is the amortized cost
+ * (NetAmortizedCost) with RI/Savings Plan fees spread over the period and
+ * discount programs applied. Gross fields are optional — older data only
+ * carries net values, in which case gross falls back to net.
  */
 
 /** Minimum gross-vs-net difference (USD) that is surfaced in the UI. */
 export const GROSS_NET_DIFF_THRESHOLD = 0.01;
 
 /**
- * True when the gross figure differs from the net figure enough to show
- * the secondary "after credits" presentation. Equal (or absent, e.g. old
- * data where both figures are the same value) never differs, so nothing
- * extra is rendered.
+ * True when the on-demand figure differs from the amortized figure enough to
+ * show the secondary "Amortized" presentation. Equal (or absent, e.g. old
+ * data where both figures are the same value) never differs, so nothing extra
+ * is rendered.
  */
 export function grossDiffersFromNet(
   gross: number,

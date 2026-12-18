@@ -3,12 +3,12 @@ import type { UsageTypeCostRow } from "~/types/cost-data";
 /**
  * DuckDB query helpers for cost-by-usage-type.parquet.
  *
- * The parquet files carry cost_usd as the GROSS (pre-credit/discount,
- * UnblendedCost) figure — the primary one — plus an optional net_cost_usd
- * column (NetAmortizedCost, i.e. after credits/RI-SP amortization/discounts).
- * Older files lack net_cost_usd and only have the net figure under cost_usd,
- * in which case both figures are simply "net" (same value); the fallback
- * semantics are net = net_cost_usd ?? cost_usd.
+ * The parquet files carry cost_usd as the ON-DEMAND (UnblendedCost, credits
+ * excluded) figure — the primary one — plus an optional net_cost_usd column
+ * (NetAmortizedCost, i.e. RI/Savings Plan amortization and discounts applied).
+ * Older files lack net_cost_usd and only have the single figure under
+ * cost_usd, in which case both are the same value; the fallback semantics are
+ * net = net_cost_usd ?? cost_usd.
  *
  * Queries that project net_cost_usd are retried without it when DuckDB
  * raises a binder error ("Referenced column ... not found") for the older

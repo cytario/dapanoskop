@@ -225,10 +225,30 @@ describe("GlobalSummary", () => {
       const { container } = render(<GlobalSummary summary={summary} />);
       // Gross is the headline figure
       expect(container.textContent).toContain("$22,000.00");
-      // Net shows as secondary "after credits" line
-      expect(container.textContent).toContain("After credits: $18,000.00");
+      // Net (amortized) shows as the secondary line
+      expect(container.textContent).toContain("Amortized: $18,000.00");
       // Net is NOT the headline
       expect(container.textContent).not.toContain("Total Spend$18,000");
+    });
+
+    it("reports the usage cost for an account fully covered by credits", () => {
+      // Credits are excluded at collection, so a credit-covered account
+      // arrives with its real consumption cost in both bases — never $0.
+      const summary = makeSummary({
+        totals: {
+          current_cost_usd: 2400,
+          prev_month_cost_usd: 2000,
+          yoy_cost_usd: 1800,
+          gross_current_cost_usd: 2400,
+          gross_prev_month_cost_usd: 2000,
+          gross_yoy_cost_usd: 1800,
+        },
+      });
+      const { container } = render(<GlobalSummary summary={summary} />);
+      expect(container.textContent).toContain("$2,400.00");
+      expect(container.textContent).not.toContain("$0.00");
+      // Both bases coincide, so no Amortized secondary is rendered
+      expect(container.textContent).not.toContain("Amortized:");
     });
 
     it("shows no secondary when gross equals net within $0.01", () => {
@@ -243,14 +263,14 @@ describe("GlobalSummary", () => {
         },
       });
       const { container } = render(<GlobalSummary summary={summary} />);
-      expect(container.textContent).not.toContain("After credits");
+      expect(container.textContent).not.toContain("Amortized:");
     });
 
     it("falls back to net Total Spend when gross absent (old data)", () => {
       const summary = makeSummary();
       const { container } = render(<GlobalSummary summary={summary} />);
       expect(container.textContent).toContain("$20,000.00");
-      expect(container.textContent).not.toContain("After credits");
+      expect(container.textContent).not.toContain("Amortized:");
     });
 
     it("uses gross-vs-gross for the MoM delta when both sides have gross", () => {

@@ -80,11 +80,10 @@ describe("CostCenterCard", () => {
 
   it("expands to show workload table on chevron click", () => {
     renderCard(costCenter);
-    // React Aria Table renders as role="grid"
-    expect(screen.queryByRole("grid")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
     const expandBtns = screen.getAllByLabelText("Expand");
     fireEvent.click(expandBtns[0]);
-    expect(screen.getAllByRole("grid").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole("table").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("data-pipeline").length).toBeGreaterThanOrEqual(
       1,
     );
@@ -210,7 +209,7 @@ describe("CostCenterCard", () => {
   });
 
   describe("gross vs net", () => {
-    it("shows secondary gross line when gross exceeds net by >= $0.01", () => {
+    it("shows gross as the headline and amortized as secondary", () => {
       const grossCC: CostCenter = {
         ...costCenter,
         gross_current_cost_usd: 16500,
@@ -218,30 +217,28 @@ describe("CostCenterCard", () => {
         gross_yoy_cost_usd: 12000,
       };
       const { container } = renderCard(grossCC);
-      // Main figure stays net (allocated total)
-      expect(container.textContent).toContain("$15,000.00");
-      // Secondary gross line
-      expect(container.textContent).toContain(
-        "Gross: $16,500.00 (before credits)",
-      );
+      // Gross (pre-credit) is the headline figure
+      expect(container.textContent).toContain("$16,500.00");
+      // Amortized (NetAmortizedCost) is the secondary figure
+      expect(container.textContent).toContain("Amortized: $15,000.00");
     });
 
-    it("shows no gross line when gross equals net within $0.01", () => {
+    it("shows no secondary line when gross equals net within $0.01", () => {
       const grossCC: CostCenter = {
         ...costCenter,
         gross_current_cost_usd: 15000.005,
       };
       const { container } = renderCard(grossCC);
-      expect(container.textContent).not.toContain("before credits");
+      expect(container.textContent).not.toContain("Amortized:");
     });
 
-    it("shows no gross line when gross absent (old data)", () => {
+    it("falls back to the amortized figure when gross absent (old data)", () => {
       const { container } = renderCard(costCenter);
-      expect(container.textContent).not.toContain("before credits");
+      expect(container.textContent).not.toContain("Amortized:");
       expect(container.textContent).toContain("$15,000.00");
     });
 
-    it("does not show gross line for split charge cost centers", () => {
+    it("does not show secondary line for split charge cost centers", () => {
       const splitCC: CostCenter = {
         name: "Split Charges",
         current_cost_usd: 2000,
@@ -252,7 +249,7 @@ describe("CostCenterCard", () => {
         is_split_charge: true,
       };
       const { container } = renderCard(splitCC);
-      expect(container.textContent).not.toContain("before credits");
+      expect(container.textContent).not.toContain("Amortized:");
     });
 
     it("prefers gross-based top mover delta when gross fields present", () => {

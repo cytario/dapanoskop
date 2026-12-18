@@ -11,7 +11,7 @@ interface GlobalSummaryProps {
 }
 
 const AFTER_CREDITS_TOOLTIP =
-  "Net cost after AWS credits, RI/Savings Plan amortization, and discount programs. The difference from the headline figure is credits and discounts applied.";
+  "Amortized cost: RI/Savings Plan fees spread across the period, with discount programs applied. Credit and refund adjustments are excluded from both figures, so the headline shows what the usage cost before credits are applied.";
 
 export function GlobalSummary({
   summary,
@@ -71,7 +71,7 @@ export function GlobalSummary({
         value={formatUsd(totalGrossCurrent)}
         secondary={
           grossDiffersFromNet(totalGrossCurrent, totalCurrent)
-            ? `After credits: ${formatUsd(totalCurrent)}`
+            ? `Amortized: ${formatUsd(totalCurrent)}`
             : undefined
         }
       />

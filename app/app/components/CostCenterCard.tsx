@@ -26,10 +26,32 @@ export function CostCenterCard({
     isMtd && mtdComparison
       ? mtdComparison.cost_centers.find((mc) => mc.name === costCenter.name)
       : undefined;
-  const momPrevious =
+  const mtdPriorNet =
     mtdCostCenter !== undefined
       ? mtdCostCenter.prior_partial_cost_usd
       : costCenter.prev_month_cost_usd;
+
+  // Primary figure is the pre-credit on-demand cost; falls back to the
+  // amortized value for data written before the gross fields existed.
+  const currentCost =
+    costCenter.gross_current_cost_usd ?? costCenter.current_cost_usd;
+  const mom = deltaPair(
+    costCenter.gross_current_cost_usd,
+    costCenter.current_cost_usd,
+    mtdCostCenter !== undefined
+      ? mtdCostCenter.gross_prior_partial_cost_usd
+      : costCenter.gross_prev_month_cost_usd,
+    mtdPriorNet,
+  );
+  const yoy =
+    costCenter.yoy_cost_usd != null
+      ? deltaPair(
+          costCenter.gross_current_cost_usd,
+          costCenter.current_cost_usd,
+          costCenter.gross_yoy_cost_usd,
+          costCenter.yoy_cost_usd,
+        )
+      : null;
 
   // Top mover uses gross-vs-gross when gross fields are present (comparing
   // like with like), falling back to net.
@@ -65,8 +87,12 @@ export function CostCenterCard({
             name: "",
             delta: 0,
             wl: costCenter.workloads[0],
-            prev: costCenter.workloads[0].prev_month_cost_usd,
-            current: costCenter.workloads[0].current_cost_usd,
+            prev:
+              costCenter.workloads[0].gross_prev_month_cost_usd ??
+              costCenter.workloads[0].prev_month_cost_usd,
+            current:
+              costCenter.workloads[0].gross_current_cost_usd ??
+              costCenter.workloads[0].current_cost_usd,
           },
         )
       : null;
@@ -77,7 +103,6 @@ export function CostCenterCard({
       : topMover && topMover.current > 0
         ? "New"
         : "0.0";
-
   const momLabel =
     isMtd && mtdComparison
       ? `vs ${formatPartialPeriodLabel(mtdComparison.prior_partial_start, mtdComparison.prior_partial_end_exclusive)}`
@@ -118,7 +143,7 @@ export function CostCenterCard({
                 Allocated
               </span>
             ) : (
-              formatUsd(costCenter.current_cost_usd)
+              formatUsd(currentCost)
             )}
           </span>
         </div>
@@ -130,8 +155,7 @@ export function CostCenterCard({
               : null,
           ) && (
             <div className="mt-1 ml-7 text-xs text-gray-400">
-              Gross: {formatUsd(costCenter.gross_current_cost_usd!)} (before
-              credits)
+              Amortized: {formatUsd(costCenter.current_cost_usd)}
             </div>
           )}
         {costCenter.is_split_charge ? (
@@ -141,8 +165,8 @@ export function CostCenterCard({
         ) : (
           <div className="flex items-center gap-6 mt-2 ml-7 text-sm">
             <DeltaIndicator
-              current={costCenter.current_cost_usd}
-              previous={momPrevious}
+              current={mom.current}
+              previous={mom.previous}
               label={momLabel}
             />
             {isMtd ? (
@@ -153,10 +177,10 @@ export function CostCenterCard({
                 unavailableText="YoY N/A (MTD)"
                 label=""
               />
-            ) : costCenter.yoy_cost_usd != null ? (
+            ) : yoy != null ? (
               <DeltaIndicator
-                current={costCenter.current_cost_usd}
-                previous={costCenter.yoy_cost_usd}
+                current={yoy.current}
+                previous={yoy.previous}
                 label="YoY"
               />
             ) : (

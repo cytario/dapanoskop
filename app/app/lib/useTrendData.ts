@@ -55,18 +55,18 @@ export function useTrendData(): TrendData {
           }
 
           for (const cc of summary.cost_centers) {
-            point[cc.name] = cc.current_cost_usd;
-            totals.set(
-              cc.name,
-              (totals.get(cc.name) ?? 0) + cc.current_cost_usd,
-            );
+            const cost = cc.gross_current_cost_usd ?? cc.current_cost_usd;
+            point[cc.name] = cost;
+            totals.set(cc.name, (totals.get(cc.name) ?? 0) + cost);
           }
 
           // Use pre-computed total from backend; fall back to sum of CC values
           point._total =
+            summary.totals?.gross_current_cost_usd ??
             summary.totals?.current_cost_usd ??
             summary.cost_centers.reduce(
-              (sum, cc) => sum + cc.current_cost_usd,
+              (sum, cc) =>
+                sum + (cc.gross_current_cost_usd ?? cc.current_cost_usd),
               0,
             );
 
