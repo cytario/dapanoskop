@@ -26,7 +26,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: app/package-lock.json
 
@@ -59,7 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
 
       - uses: actions/setup-python@v7
         with:
@@ -110,10 +110,10 @@ jobs:
       - name: Validate
         run: tofu validate
 
-      - uses: terraform-linters/setup-tflint@v6
+      - uses: terraform-linters/setup-tflint@v6.3.2
         name: Setup TFLint
         with:
-          tflint_version: v0.52.0
+          tflint_version: v0.66.0
           cache: true
 
       - name: Show version
