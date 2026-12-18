@@ -27,11 +27,13 @@ def _parse_groups(
 ) -> list[dict[str, Any]]:
     """Parse CE API group results into flat records.
 
-    Records two cost figures per row:
-    - ``cost_usd``: gross cost (``UnblendedCost``) — on-demand cost before
-      credits, RI/Savings Plan amortization, and discount programs. This is
-      the primary figure: accounts benefiting from credits no longer show $0.
-    - ``net_cost_usd``: net cost (``NetAmortizedCost``) — post-credit/discount.
+    Records two cost figures per row (both with credits and refunds already
+    excluded by the collector, so an account covered by AWS credits reports
+    the cost of the usage it consumed rather than $0):
+    - ``cost_usd``: on-demand cost (``UnblendedCost``) — before RI/Savings
+      Plan amortization and discount programs. This is the primary figure.
+    - ``net_cost_usd``: amortized cost (``NetAmortizedCost``) — RI/Savings
+      Plan fees spread over the period and discount programs applied.
     """
     rows = []
     for group in groups:
@@ -734,8 +736,8 @@ def process(
     # Totals computed directly from raw workload costs — independent of CC allocation
     # and split charge rules. These provide headline numbers immune to CC renames,
     # split charge rule changes, and allocation logic.
-    # cost_usd figures are net (backward-compatible headline); gross_* are the
-    # pre-credit/discount UnblendedCost sums.
+    # cost_usd figures are amortized (backward-compatible headline); gross_* are
+    # the on-demand UnblendedCost sums. Credits are excluded from both.
     totals: dict[str, Any] = {
         "current_cost_usd": round(sum(current_net_costs.values()), 2),
         "prev_month_cost_usd": round(sum(prev_net_costs.values()), 2),
