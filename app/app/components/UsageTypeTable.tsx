@@ -1,16 +1,9 @@
-import {
-  Table,
-  TableHeader,
-  Column,
-  TableBody,
-  Row,
-  Cell,
-  Badge,
-  DeltaIndicator,
-} from "@cytario/design";
+import { Table, Badge, DeltaIndicator } from "@cytario/design";
+import type { ColumnConfig, CellRenderers } from "@cytario/design";
 import type { UsageTypeCostRow } from "~/types/cost-data";
 import { formatUsd } from "~/lib/format";
 import { aggregateUsageTypes } from "~/lib/aggregate";
+import type { AggregatedUsageTypeRow } from "~/lib/aggregate";
 
 interface UsageTypeTableProps {
   rows: UsageTypeCostRow[];
@@ -18,6 +11,22 @@ interface UsageTypeTableProps {
   prevPeriod: string;
   yoyPeriod: string;
 }
+
+const TABLE_ID = "usage-type-breakdown";
+
+const COLUMNS: ColumnConfig[] = [
+  {
+    id: "usage_type",
+    header: "Usage Type",
+    size: 280,
+    enableSorting: true,
+    anchor: true,
+  },
+  { id: "category", header: "Category", size: 120 },
+  { id: "current", header: "Current", size: 160, align: "right" },
+  { id: "prev", header: "vs Last Month", size: 160, align: "right" },
+  { id: "yoy", header: "vs Last Year", size: 160, align: "right" },
+];
 
 function categoryBadgeVariant(category: string) {
   switch (category) {
@@ -45,55 +54,53 @@ export function UsageTypeTable({
     yoyPeriod,
   );
 
+  const cellRenderers: CellRenderers<AggregatedUsageTypeRow> = {
+    usage_type: (row) => (
+      <span className="font-mono text-xs">{row.usage_type}</span>
+    ),
+    category: (row) => (
+      <Badge color={categoryBadgeVariant(row.category)} size="sm">
+        {row.category}
+      </Badge>
+    ),
+    current: (row) => (
+      <>
+        {/* current is the pre-credit (cost_usd) sum — the primary figure */}
+        <span className="tabular-nums font-medium">
+          {formatUsd(row.current)}
+        </span>
+        {row.net != null && (
+          <span className="block text-xs text-gray-400">
+            Amortized: {formatUsd(row.net)}
+          </span>
+        )}
+      </>
+    ),
+    prev: (row) =>
+      row.prev != null ? (
+        <DeltaIndicator current={row.current} previous={row.prev} />
+      ) : (
+        <DeltaIndicator current={0} previous={0} unavailable />
+      ),
+    yoy: (row) =>
+      row.yoy != null ? (
+        <DeltaIndicator current={row.current} previous={row.yoy} />
+      ) : (
+        <DeltaIndicator current={0} previous={0} unavailable />
+      ),
+  };
+
   return (
-    <Table size="compact" aria-label="Usage type breakdown">
-      <TableHeader>
-        <Column isRowHeader>Usage Type</Column>
-        <Column>Category</Column>
-        <Column>Current</Column>
-        <Column>vs Last Month</Column>
-        <Column>vs Last Year</Column>
-      </TableHeader>
-      <TableBody>
-        {sorted.map((row) => (
-          <Row key={row.usage_type}>
-            <Cell>
-              <span className="font-mono text-xs">{row.usage_type}</span>
-            </Cell>
-            <Cell>
-              <Badge color={categoryBadgeVariant(row.category)} size="sm">
-                {row.category}
-              </Badge>
-            </Cell>
-            <Cell>
-              {/* current is the gross (pre-credit) sum — the primary figure */}
-              <span className="tabular-nums font-medium">
-                {formatUsd(row.current)}
-              </span>
-              {row.net != null && (
-                <span className="block text-xs text-gray-400">
-                  After credits: {formatUsd(row.net)}
-                </span>
-              )}
-            </Cell>
-            <Cell>
-              {row.prev != null ? (
-                /* prev is the gross previous-month sum — like-for-like */
-                <DeltaIndicator current={row.current} previous={row.prev} />
-              ) : (
-                <DeltaIndicator current={0} previous={0} unavailable />
-              )}
-            </Cell>
-            <Cell>
-              {row.yoy != null ? (
-                <DeltaIndicator current={row.current} previous={row.yoy} />
-              ) : (
-                <DeltaIndicator current={0} previous={0} unavailable />
-              )}
-            </Cell>
-          </Row>
-        ))}
-      </TableBody>
-    </Table>
+    <Table
+      columns={COLUMNS}
+      data={sorted}
+      cellRenderers={cellRenderers}
+      tableId={TABLE_ID}
+      ariaLabel="Usage type breakdown"
+      getRowId={(row) => row.usage_type}
+      showIndex={false}
+      showFilters={false}
+      defaultSorting={[]}
+    />
   );
 }

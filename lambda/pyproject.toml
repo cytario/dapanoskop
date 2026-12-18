@@ -3,7 +3,7 @@ name = "dapanoskop"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "pyarrow<24",
+    "pyarrow<27",
     "boto3",
 ]
 
@@ -15,7 +15,7 @@ dev = [
     "boto3-stubs",
     "ruff",
     "pip-audit",
-    "cryptography>=46.0.5",
+    "cryptography>=51.0.1",
 ]
 
 [build-system]

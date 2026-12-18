@@ -10,6 +10,20 @@ import boto3
 
 logger = logging.getLogger(__name__)
 
+# AWS returns credits and refunds as negative line items inside every cost
+# metric (UnblendedCost and NetAmortizedCost alike), so an account paying $0
+# after credits aggregates to $0 everywhere. Excluding them at the Cost
+# Explorer boundary makes every collected figure the pre-credit cost of the
+# usage actually consumed.
+EXCLUDE_CREDITS_FILTER: dict[str, Any] = {
+    "Not": {
+        "Dimensions": {
+            "Key": "RECORD_TYPE",
+            "Values": ["Credit", "Refund"],
+        }
+    }
+}
+
 
 def _month_range(year: int, month: int) -> tuple[str, str]:
     """Return (start, end) date strings for a month (CE API uses exclusive end)."""
@@ -174,6 +188,7 @@ def get_cost_forecast(
             TimePeriod={"Start": start, "End": end},
             Metric="NET_AMORTIZED_COST",
             Granularity="MONTHLY",
+            Filter=EXCLUDE_CREDITS_FILTER,
         )
         return float(response["Total"]["Amount"])
     except Exception:
@@ -188,15 +203,17 @@ def get_cost_and_usage(
 ) -> list[dict[str, Any]]:
     """Query GetCostAndUsage with pagination, grouped by App tag + USAGE_TYPE.
 
-    Requests both UnblendedCost (gross, pre-credit/discount on-demand cost) and
-    NetAmortizedCost (net, post-credit/discount) so accounts benefiting from
-    credits no longer aggregate to zero everywhere.
+    Requests both UnblendedCost (gross, pre-credit on-demand cost) and
+    NetAmortizedCost (amortized after discounts), both with credits and
+    refunds filtered out so a credit-covered account reports the cost of the
+    usage it consumed rather than $0.
     """
     results: list[dict[str, Any]] = []
     kwargs: dict[str, Any] = {
         "TimePeriod": {"Start": start, "End": end},
         "Granularity": "MONTHLY",
         "Metrics": ["UnblendedCost", "NetAmortizedCost", "UsageQuantity"],
+        "Filter": EXCLUDE_CREDITS_FILTER,
         "GroupBy": [
             {"Type": "TAG", "Key": "App"},
             {"Type": "DIMENSION", "Key": "USAGE_TYPE"},
@@ -251,6 +268,7 @@ def get_cost_categories(
         "TimePeriod": {"Start": start, "End": end},
         "Granularity": "MONTHLY",
         "Metrics": ["NetAmortizedCost"],
+        "Filter": EXCLUDE_CREDITS_FILTER,
         "GroupBy": [
             {"Type": "TAG", "Key": "App"},
             {"Type": "COST_CATEGORY", "Key": category_name},
@@ -355,7 +373,8 @@ def get_allocated_costs_by_category(
 
     Uses NetAmortizedCost to match the AWS Cost Category console's
     "Total allocated cost" column. Queries CE grouped by COST_CATEGORY only
-    (no App tag) to get the true allocated totals.
+    (no App tag) to get the true allocated totals. Credits and refunds are
+    excluded, so allocated totals are the pre-credit cost of the usage.
     """
     if not category_name:
         return {}
@@ -365,6 +384,7 @@ def get_allocated_costs_by_category(
         "TimePeriod": {"Start": start, "End": end},
         "Granularity": "MONTHLY",
         "Metrics": ["NetAmortizedCost"],
+        "Filter": EXCLUDE_CREDITS_FILTER,
         "GroupBy": [
             {"Type": "COST_CATEGORY", "Key": category_name},
         ],

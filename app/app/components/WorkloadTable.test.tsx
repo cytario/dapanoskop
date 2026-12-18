@@ -165,7 +165,7 @@ describe("WorkloadTable", () => {
   });
 
   describe("gross vs net", () => {
-    it("shows muted gross secondary under Current when gross differs", () => {
+    it("shows gross as the headline and amortized as secondary", () => {
       const wl: Workload[] = [
         {
           name: "data-pipeline",
@@ -176,12 +176,12 @@ describe("WorkloadTable", () => {
         },
       ];
       const { container } = renderTable(wl);
-      // Current stays net, gross shown as small secondary
-      expect(container.textContent).toContain("$5,000.00");
-      expect(container.textContent).toContain("Gross: $5,400.00");
+      // Gross (pre-credit) is the headline, amortized the muted secondary
+      expect(container.textContent).toContain("$5,400.00");
+      expect(container.textContent).toContain("Amortized: $5,000.00");
     });
 
-    it("shows no gross secondary when gross equals net within $0.01", () => {
+    it("shows no secondary when gross equals net within $0.01", () => {
       const wl: Workload[] = [
         {
           name: "data-pipeline",
@@ -192,12 +192,12 @@ describe("WorkloadTable", () => {
         },
       ];
       const { container } = renderTable(wl);
-      expect(container.textContent).not.toContain("Gross:");
+      expect(container.textContent).not.toContain("Amortized:");
     });
 
-    it("shows no gross secondary when gross absent (old data)", () => {
+    it("falls back to the amortized figure when gross absent (old data)", () => {
       const { container } = renderTable(workloads);
-      expect(container.textContent).not.toContain("Gross:");
+      expect(container.textContent).not.toContain("Amortized:");
     });
 
     it("uses gross-vs-gross MoM delta when both sides have gross", () => {

@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 from moto import mock_aws
 
 from dapanoskop.collector import (
+    EXCLUDE_CREDITS_FILTER,
     _get_periods,
     _get_prior_partial_period,
     _month_range,
@@ -853,6 +854,8 @@ def test_get_allocated_costs_uses_net_amortized() -> None:
     # Verify the API was called with NetAmortizedCost metric
     call_kwargs = mock_client.get_cost_and_usage.call_args[1]
     assert call_kwargs["Metrics"] == ["NetAmortizedCost"]
+    # Credits/refunds are excluded so allocated totals are pre-credit
+    assert call_kwargs["Filter"] == EXCLUDE_CREDITS_FILTER
 
 
 def test_get_cost_categories_untagged_resources() -> None:
@@ -1029,6 +1032,7 @@ def test_get_cost_forecast_returns_amount_on_success() -> None:
     assert call_kwargs["TimePeriod"] == {"Start": "2026-03-10", "End": "2026-04-01"}
     assert call_kwargs["Metric"] == "NET_AMORTIZED_COST"
     assert call_kwargs["Granularity"] == "MONTHLY"
+    assert call_kwargs["Filter"] == EXCLUDE_CREDITS_FILTER
 
 
 def test_get_cost_forecast_returns_none_on_exception() -> None:
@@ -1249,3 +1253,76 @@ def test_collect_december_mtd_forecast_wraps_year() -> None:
         "December forecast must wrap year: expected 2026-01-01"
     )
     assert forecast_call["TimePeriod"]["Start"] == "2025-12-15"
+
+
+def test_exclude_credits_filter_excludes_credit_and_refund_record_types() -> None:
+    """Every CE query excludes Credit and Refund line items.
+
+    AWS reports credits and refunds as negative line items inside
+    UnblendedCost/NetAmortizedCost, so an account paying $0 after credits
+    aggregates to $0 unless those record types are filtered out.
+    """
+    assert EXCLUDE_CREDITS_FILTER == {
+        "Not": {
+            "Dimensions": {
+                "Key": "RECORD_TYPE",
+                "Values": ["Credit", "Refund"],
+            }
+        }
+    }
+
+
+def test_get_cost_and_usage_applies_credit_filter() -> None:
+    """The workload/usage-type query excludes credits and refunds."""
+    mock_client = MagicMock()
+    mock_client.get_cost_and_usage.return_value = {"ResultsByTime": []}
+
+    get_cost_and_usage(mock_client, "2026-01-01", "2026-02-01")
+
+    call_kwargs = mock_client.get_cost_and_usage.call_args[1]
+    assert call_kwargs["Filter"] == EXCLUDE_CREDITS_FILTER
+    assert call_kwargs["Metrics"] == [
+        "UnblendedCost",
+        "NetAmortizedCost",
+        "UsageQuantity",
+    ]
+
+
+def test_get_cost_categories_applies_credit_filter() -> None:
+    """The cost-category mapping query excludes credits and refunds."""
+    mock_client = MagicMock()
+    mock_client.get_cost_and_usage.return_value = {"ResultsByTime": []}
+
+    get_cost_categories(mock_client, "CostCenter", "2026-01-01", "2026-02-01")
+
+    call_kwargs = mock_client.get_cost_and_usage.call_args[1]
+    assert call_kwargs["Filter"] == EXCLUDE_CREDITS_FILTER
+
+
+def test_collect_applies_credit_filter_to_every_query() -> None:
+    """No CE query in a collect() run is left without the credit filter."""
+    from unittest.mock import patch
+
+    mock_ce_client = MagicMock()
+    mock_ce_client.get_cost_and_usage.return_value = {"ResultsByTime": []}
+    mock_ce_client.get_cost_categories.return_value = {
+        "CostCategoryNames": ["CostCenter"]
+    }
+    mock_ce_client.list_cost_category_definitions.return_value = {
+        "CostCategoryReferences": []
+    }
+    mock_ce_client.get_cost_forecast.return_value = {
+        "Total": {"Amount": "100.0", "Unit": "USD"},
+    }
+
+    with patch("boto3.client", return_value=mock_ce_client):
+        collect(cost_category_name="CostCenter")
+
+    usage_calls = mock_ce_client.get_cost_and_usage.call_args_list
+    assert usage_calls, "collect() must query Cost Explorer"
+    for call in usage_calls:
+        assert call[1].get("Filter") == EXCLUDE_CREDITS_FILTER, (
+            f"missing credit filter on query: {call[1]}"
+        )
+    forecast_call = mock_ce_client.get_cost_forecast.call_args[1]
+    assert forecast_call["Filter"] == EXCLUDE_CREDITS_FILTER

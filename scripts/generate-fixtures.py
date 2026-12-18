@@ -1,7 +1,7 @@
 """Generate mock fixture data for local development.
 
 Produces summary.json and parquet files matching the SDS-DP-040002/040003 schemas,
-including the optional gross (pre-credit/discount, UnblendedCost) cost fields.
+including the optional gross (on-demand UnblendedCost) cost fields.
 Output: app/fixtures/{period}/summary.json, cost-by-workload.parquet, cost-by-usage-type.parquet
 """
 
@@ -244,19 +244,22 @@ SUMMARIES: dict[str, dict] = {
 }
 
 # ---------------------------------------------------------------------------
-# Gross cost mapping (simulates AWS credits/discounts on some accounts)
+# Approximates AWS's RI/Savings Plan amortization and discount programs, which
+# only move the amortized figure away from the on-demand one — credits and
+# refunds are excluded from both by the collector, so they never appear here.
 #
-# cost_usd in the parquet files is the GROSS (pre-credit/discount,
-# UnblendedCost) figure — the primary one — and net_cost_usd is the NET
-# (NetAmortizedCost) figure. Accounts with credits: cost_usd =
-# round(net * 1.05..1.15); accounts without credits: both are the same
-# value (net_cost_usd still present). Old data (pre-change) only had the
-# net figure under cost_usd with no net_cost_usd column — the frontend
-# falls back to net = net_cost_usd ?? cost_usd.
+# cost_usd in the parquet files is the GROSS (on-demand, UnblendedCost) figure
+# — the primary one — and net_cost_usd is the NET (NetAmortizedCost) figure.
+# Workloads with amortization/discount impact: cost_usd = round(net *
+# 1.05..1.15); otherwise both are the same value (net_cost_usd still
+# present). Old data (pre-change) only had one figure under cost_usd with no
+# net_cost_usd column — the frontend falls back to net = net_cost_usd ??
+# cost_usd.
 # ---------------------------------------------------------------------------
 
-# Workloads (and cost centers, derived) that carry credits, mapped to a
-# gross/net multiplier. 1.0 means no credits (gross == net).
+# Workloads (and cost centers, derived) whose amortized figure differs from
+# the on-demand one, mapped to an on-demand/amortized multiplier. 1.0 means
+# the two bases coincide.
 GROSS_MULTIPLIERS: dict[str, float] = {
     "data-pipeline": 1.0,
     "ml-training": 1.08,
@@ -272,7 +275,7 @@ GROSS_MULTIPLIERS: dict[str, float] = {
 
 
 def gross_for(net: float, key: str | None = None) -> float:
-    """Compute the fixture gross cost for a net cost (credits multiplier)."""
+    """Compute the fixture on-demand cost for an amortized cost."""
     multiplier = GROSS_MULTIPLIERS.get(key or "", 1.0)
     if multiplier == 1.0:
         return round(net, 2)
@@ -451,7 +454,8 @@ for period_key, summary in SUMMARIES.items():
 def generate_workload_parquet_rows(period_key: str) -> list[dict]:
     """Build rows for cost-by-workload.parquet from summary data.
 
-    cost_usd is the gross (pre-credit/discount) figure; net_cost_usd is net.
+    cost_usd is the on-demand (UnblendedCost) figure; net_cost_usd is the
+    amortized (NetAmortizedCost) figure. Both exclude credits and refunds.
     Columns: cost_center, workload, period, cost_usd, net_cost_usd.
     """
     rows = []

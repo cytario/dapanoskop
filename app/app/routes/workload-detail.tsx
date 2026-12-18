@@ -8,6 +8,7 @@ import { getConfig } from "~/lib/config";
 import { getAwsCredentials } from "~/lib/credentials";
 import { buildS3ConfigStatements } from "~/lib/duckdb-config";
 import { formatUsd } from "~/lib/format";
+import { grossDiffersFromNet } from "~/lib/gross";
 import { queryUsageTypeRows } from "~/lib/parquet-query";
 import { Header } from "~/components/Header";
 import { Footer } from "~/components/Footer";
@@ -191,14 +192,33 @@ export default function WorkloadDetail() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <MetricCard
                 label="Current"
-                value={formatUsd(workload.current_cost_usd)}
+                value={formatUsd(
+                  workload.gross_current_cost_usd ?? workload.current_cost_usd,
+                )}
+                secondary={
+                  grossDiffersFromNet(
+                    workload.gross_current_cost_usd ??
+                      workload.current_cost_usd,
+                    workload.gross_current_cost_usd != null
+                      ? workload.current_cost_usd
+                      : null,
+                  )
+                    ? `Amortized: ${formatUsd(workload.current_cost_usd)}`
+                    : undefined
+                }
               />
               <MetricCard
                 label="vs Last Month"
                 value={
                   <DeltaIndicator
-                    current={workload.current_cost_usd}
-                    previous={workload.prev_month_cost_usd}
+                    current={
+                      workload.gross_current_cost_usd ??
+                      workload.current_cost_usd
+                    }
+                    previous={
+                      workload.gross_prev_month_cost_usd ??
+                      workload.prev_month_cost_usd
+                    }
                   />
                 }
               />
@@ -207,8 +227,13 @@ export default function WorkloadDetail() {
                 value={
                   workload.yoy_cost_usd != null ? (
                     <DeltaIndicator
-                      current={workload.current_cost_usd}
-                      previous={workload.yoy_cost_usd}
+                      current={
+                        workload.gross_current_cost_usd ??
+                        workload.current_cost_usd
+                      }
+                      previous={
+                        workload.gross_yoy_cost_usd ?? workload.yoy_cost_usd
+                      }
                     />
                   ) : (
                     <DeltaIndicator current={0} previous={0} unavailable />

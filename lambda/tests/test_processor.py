@@ -21,8 +21,9 @@ def _make_group(
     quantity: float,
     net_cost: float | None = None,
 ) -> dict:
-    """Build a CE group mock. cost is gross (UnblendedCost); net_cost defaults
-    to cost when not given (no credits/discounts)."""
+    """Build a CE group mock. cost is on-demand (UnblendedCost); net_cost is
+    the amortized figure and defaults to cost when not given (no RI/SP or
+    discount impact). Both arrive credit- and refund-free from the collector."""
     return {
         "Keys": [f"App${app}", usage_type],
         "Metrics": {
@@ -2053,14 +2054,15 @@ def test_completed_month_storage_metrics_unchanged() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Gross (UnblendedCost) vs net (NetAmortizedCost) dual-metric tests
+# On-demand (UnblendedCost) vs amortized (NetAmortizedCost) dual-metric tests
 # ---------------------------------------------------------------------------
 
 
 def test_gross_net_dual_metric_summary_fields() -> None:
-    """Gross and net figures flow through to totals, cost centers and workloads.
+    """Both cost bases flow through to totals, cost centers and workloads.
 
-    web-app has credits applied (gross 1000, net 800); api has none (equal).
+    web-app carries RI/Savings Plan amortization (on-demand 1000, amortized
+    800); api has none (equal). Credits are excluded upstream by the collector.
     """
     collected = _make_collected(
         current_groups=[
@@ -2118,7 +2120,7 @@ def test_gross_net_dual_metric_summary_fields() -> None:
 
 
 def test_gross_net_no_credits_gross_equals_net() -> None:
-    """When no credits/discounts apply, gross and net fields are equal."""
+    """When no amortization/discounts apply, both bases are equal."""
     collected = _make_collected(
         current_groups=[_make_group("app", "BoxUsage:m5.xlarge", 100, 10)],
         prev_groups=[_make_group("app", "BoxUsage:m5.xlarge", 90, 10)],
@@ -2160,15 +2162,16 @@ def test_gross_net_mtd_comparison_fields() -> None:
 
 
 def test_workloads_sorted_by_gross_cost() -> None:
-    """Workloads sort by the gross (primary) figure, not the net figure.
+    """Workloads sort by the on-demand (primary) figure, not the amortized one.
 
-    web-app nets to 0 (fully credited) but has the largest gross cost; it must
-    still sort first — the whole point of the credit fix.
+    web-app is mostly Savings-Plan covered, so its amortized figure is far
+    below its on-demand figure while api's two figures coincide; web-app has
+    the largest on-demand cost and must sort first.
     """
     collected = _make_collected(
         current_groups=[
-            _make_group("web-app", "BoxUsage:m5.xlarge", 1000, 744, net_cost=0),
-            _make_group("api", "BoxUsage:t3.medium", 100, 1488, net_cost=100),
+            _make_group("web-app", "BoxUsage:m5.xlarge", 1000, 744, net_cost=100),
+            _make_group("api", "BoxUsage:t3.medium", 500, 1488, net_cost=500),
         ],
         prev_groups=[],
         yoy_groups=[],
@@ -2177,5 +2180,53 @@ def test_workloads_sorted_by_gross_cost() -> None:
     result = process(collected)
     workloads = result["summary"]["cost_centers"][0]["workloads"]
     assert workloads[0]["name"] == "web-app"
-    assert workloads[0]["current_cost_usd"] == 0.0
+    assert workloads[0]["current_cost_usd"] == 100.0
     assert workloads[0]["gross_current_cost_usd"] == 1000.0
+
+
+def test_credit_covered_account_reports_usage_cost_not_zero() -> None:
+    """An account whose bill is fully covered by credits reports real cost.
+
+    The collector filters Credit/Refund record types out, so what arrives here
+    is the cost of the usage that was consumed. An account that used $2,400 of
+    EC2 and paid $0 after credits must surface $2,400 — never $0 — across
+    totals, cost centers, workloads, the MTD comparison and both parquet files.
+    """
+    collected = _make_collected(
+        current_groups=[
+            _make_group("web-app", "BoxUsage:m5.xlarge", 2400, 744, net_cost=2400),
+        ],
+        prev_groups=[
+            _make_group("web-app", "BoxUsage:m5.xlarge", 2000, 720, net_cost=2000),
+        ],
+        yoy_groups=[
+            _make_group("web-app", "BoxUsage:m5.xlarge", 1800, 744, net_cost=1800),
+        ],
+        cc_mapping={"web-app": "Engineering"},
+    )
+
+    result = process(collected)
+    summary = result["summary"]
+    totals = summary["totals"]
+
+    assert totals["gross_current_cost_usd"] == 2400.0
+    assert totals["current_cost_usd"] == 2400.0
+    assert totals["gross_prev_month_cost_usd"] == 2000.0
+    assert totals["gross_yoy_cost_usd"] == 1800.0
+
+    cc = summary["cost_centers"][0]
+    assert cc["gross_current_cost_usd"] == 2400.0
+    assert cc["current_cost_usd"] == 2400.0
+    workload = cc["workloads"][0]
+    assert workload["gross_current_cost_usd"] == 2400.0
+    assert workload["current_cost_usd"] == 2400.0
+
+    wl_rows = {(r["workload"], r["period"]): r for r in result["workload_rows"]}
+    assert wl_rows[("web-app", "2026-01")]["cost_usd"] == 2400.0
+    assert wl_rows[("web-app", "2026-01")]["net_cost_usd"] == 2400.0
+
+    ut_rows = {
+        (r["workload"], r["usage_type"], r["period"]): r
+        for r in result["usage_type_rows"]
+    }
+    assert ut_rows[("web-app", "BoxUsage:m5.xlarge", "2026-01")]["cost_usd"] == 2400.0

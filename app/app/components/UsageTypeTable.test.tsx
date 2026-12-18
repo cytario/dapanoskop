@@ -12,7 +12,7 @@ import type { UsageTypeCostRow } from "~/types/cost-data";
  * - CostChange vs N/A fallback logic for prev/yoy columns
  * - Correct aggregation integration (rows sorted by current cost desc)
  * - Gross (cost_usd) primary display with optional net (net_cost_usd)
- *   secondary "after credits" figure
+ *   secondary "amortized" figure
  *
  * Used by both workload-detail and storage-cost-detail routes.
  */
@@ -198,8 +198,8 @@ describe("UsageTypeTable", () => {
       );
       // Gross primary
       expect(container.textContent).toContain("$115.00");
-      // Net secondary "after credits"
-      expect(container.textContent).toContain("After credits: $100.00");
+      // Amortized secondary figure
+      expect(container.textContent).toContain("Amortized: $100.00");
     });
 
     it("shows no net secondary when net equals gross within $0.01", () => {
@@ -219,7 +219,7 @@ describe("UsageTypeTable", () => {
         />,
       );
       expect(container.textContent).toContain("$100.00");
-      expect(container.textContent).not.toContain("After credits");
+      expect(container.textContent).not.toContain("Amortized:");
     });
 
     it("falls back to cost_usd alone when net absent (old data)", () => {
@@ -233,7 +233,7 @@ describe("UsageTypeTable", () => {
         />,
       );
       expect(container.textContent).toContain("$100.00");
-      expect(container.textContent).not.toContain("After credits");
+      expect(container.textContent).not.toContain("Amortized:");
     });
 
     it("shows net secondary at exactly $0.01 gross/net difference", () => {
@@ -252,7 +252,7 @@ describe("UsageTypeTable", () => {
           yoyPeriod={yoyPeriod}
         />,
       );
-      expect(container.textContent).toContain("After credits: $100.00");
+      expect(container.textContent).toContain("Amortized: $100.00");
     });
 
     it("computes the MoM delta gross-to-gross (cost_usd sums)", () => {
@@ -327,7 +327,7 @@ describe("UsageTypeTable", () => {
       // Gross MoM: 120 - 80 = +$40
       expect(container.textContent).toContain("+$40.00");
       // Net secondary: old row contributes its cost_usd, so net = 100
-      expect(container.textContent).toContain("After credits: $100.00");
+      expect(container.textContent).toContain("Amortized: $100.00");
     });
   });
 });

@@ -4,11 +4,10 @@ import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
 import sirv from "sirv";
 import { defineConfig, type Plugin, type ViteDevServer } from "vite";
-import tsconfigPaths from "vite-tsconfig-paths";
-import { createS3ProxyMiddleware } from "./vite-s3-proxy";
+import { createS3ProxyMiddleware } from "./vite-s3-proxy.js";
 
 const pkg = JSON.parse(
-  fs.readFileSync(path.resolve(__dirname, "package.json"), "utf-8"),
+  fs.readFileSync(path.resolve(import.meta.dirname, "package.json"), "utf-8"),
 ) as { version: string };
 
 /**
@@ -19,10 +18,10 @@ const pkg = JSON.parse(
 function copyDuckDbBundles(): Plugin {
   const files = ["duckdb-eh.wasm", "duckdb-browser-eh.worker.js"];
   const srcDir = path.resolve(
-    __dirname,
+    import.meta.dirname,
     "node_modules/@duckdb/duckdb-wasm/dist",
   );
-  const destDir = path.resolve(__dirname, "public/duckdb");
+  const destDir = path.resolve(import.meta.dirname, "public/duckdb");
 
   function copyFiles() {
     fs.mkdirSync(destDir, { recursive: true });
@@ -68,7 +67,9 @@ function createDataPlugin(): Plugin {
   return {
     name: "serve-fixtures",
     configureServer(server: ViteDevServer) {
-      const serve = sirv(path.resolve(__dirname, "fixtures"), { dev: true });
+      const serve = sirv(path.resolve(import.meta.dirname, "fixtures"), {
+        dev: true,
+      });
       server.middlewares.use("/data", serve);
     },
   };
@@ -79,13 +80,13 @@ export default defineConfig(({ command }) => ({
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
   resolve: {
+    tsconfigPaths: true,
     dedupe: ["react", "react-dom", "react-aria-components"],
   },
   plugins: [
     copyDuckDbBundles(),
     tailwindcss(),
     reactRouter(),
-    tsconfigPaths(),
     command === "serve" ? createDataPlugin() : null,
   ].filter(Boolean),
 }));

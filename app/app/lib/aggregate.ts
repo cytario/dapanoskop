@@ -4,17 +4,17 @@ import { grossDiffersFromNet } from "./gross";
 export interface AggregatedUsageTypeRow {
   usage_type: string;
   category: string;
-  /** Gross (pre-credit/discount) current cost — sum of cost_usd. */
+  /** On-demand (UnblendedCost, credits excluded) current cost — sum of cost_usd. */
   current: number;
-  /** Gross (pre-credit/discount) previous-month cost — sum of cost_usd. */
+  /** On-demand previous-month cost — sum of cost_usd. */
   prev: number | null;
-  /** Gross (pre-credit/discount) same-month-last-year cost — sum of cost_usd. */
+  /** On-demand same-month-last-year cost — sum of cost_usd. */
   yoy: number | null;
   /**
-   * Net current cost — sum of net_cost_usd (falling back to cost_usd for rows
-   * from older data). Populated only when it differs from the gross current
-   * by >= $0.01, so the table shows a secondary "after credits" figure only
-   * where credits/discounts actually apply.
+   * Amortized current cost — sum of net_cost_usd (falling back to cost_usd for
+   * rows from older data). Populated only when it differs from the on-demand
+   * current by >= $0.01, so the table shows a secondary "Amortized" figure
+   * only where RI/Savings Plan amortization or discounts actually apply.
    */
   net: number | null;
 }
@@ -26,11 +26,11 @@ export interface AggregatedUsageTypeRow {
  * The category is taken from the first row encountered for each usage_type
  * (first-wins behavior).
  *
- * cost_usd is the GROSS (pre-credit/discount) figure — the primary one — so
- * current/prev/yoy are gross sums and deltas computed on them are
- * gross-to-gross automatically. Net (net_cost_usd, falling back to cost_usd
- * for rows from older data) is accumulated alongside and surfaced as `net`
- * only when it differs from gross by >= $0.01.
+ * cost_usd is the ON-DEMAND (credits excluded) figure — the primary one — so
+ * current/prev/yoy are on-demand sums and deltas computed on them are
+ * on-demand-to-on-demand automatically. Amortized (net_cost_usd, falling back
+ * to cost_usd for rows from older data) is accumulated alongside and surfaced
+ * as `net` only when it differs from gross by >= $0.01.
  */
 export function aggregateUsageTypes(
   rows: UsageTypeCostRow[],

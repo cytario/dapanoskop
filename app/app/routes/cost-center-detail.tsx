@@ -5,6 +5,7 @@ import type { CostSummary } from "~/types/cost-data";
 import { discoverPeriods, fetchSummary } from "~/lib/data";
 import { initAuth, isAuthenticated, login, logout } from "~/lib/auth";
 import { formatUsd, formatPartialPeriodLabel } from "~/lib/format";
+import { deltaPair, grossDiffersFromNet } from "~/lib/gross";
 import { WorkloadTable } from "~/components/WorkloadTable";
 import { Header } from "~/components/Header";
 import { Footer } from "~/components/Footer";
@@ -129,7 +130,10 @@ export default function CostCenterDetail() {
           if (result.status !== "fulfilled") continue;
           const cc = result.value.cost_centers.find((c) => c.name === name);
           if (cc) {
-            pts.push({ period: periods[i], [name]: cc.current_cost_usd });
+            pts.push({
+              period: periods[i],
+              [name]: cc.gross_current_cost_usd ?? cc.current_cost_usd,
+            });
           }
         }
         pts.sort((a, b) =>
@@ -168,6 +172,33 @@ export default function CostCenterDetail() {
     mtdCostCenter !== undefined
       ? mtdCostCenter.prior_partial_cost_usd
       : (costCenter?.prev_month_cost_usd ?? 0);
+  const mom = deltaPair(
+    costCenter?.gross_current_cost_usd,
+    costCenter?.current_cost_usd ?? 0,
+    mtdCostCenter !== undefined
+      ? mtdCostCenter.gross_prior_partial_cost_usd
+      : costCenter?.gross_prev_month_cost_usd,
+    momPrevious,
+  );
+  const currentCost =
+    costCenter?.gross_current_cost_usd ?? costCenter?.current_cost_usd ?? 0;
+  const amortizedDiffers =
+    costCenter != null &&
+    grossDiffersFromNet(
+      costCenter.gross_current_cost_usd ?? costCenter.current_cost_usd,
+      costCenter.gross_current_cost_usd != null
+        ? costCenter.current_cost_usd
+        : null,
+    );
+  const yoy =
+    costCenter?.yoy_cost_usd != null
+      ? deltaPair(
+          costCenter.gross_current_cost_usd,
+          costCenter.current_cost_usd,
+          costCenter.gross_yoy_cost_usd,
+          costCenter.yoy_cost_usd,
+        )
+      : null;
   const momLabel =
     isMtd && mtdComparison
       ? `vs ${formatPartialPeriodLabel(mtdComparison.prior_partial_start, mtdComparison.prior_partial_end_exclusive)}`
@@ -222,14 +253,19 @@ export default function CostCenterDetail() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <MetricCard
                 label="Total Spend"
-                value={formatUsd(costCenter.current_cost_usd)}
+                value={formatUsd(currentCost)}
+                secondary={
+                  amortizedDiffers && costCenter
+                    ? `Amortized: ${formatUsd(costCenter.current_cost_usd)}`
+                    : undefined
+                }
               />
               <MetricCard
                 label={momLabel}
                 value={
                   <DeltaIndicator
-                    current={costCenter.current_cost_usd}
-                    previous={momPrevious}
+                    current={mom.current}
+                    previous={mom.previous}
                   />
                 }
               />
@@ -243,10 +279,10 @@ export default function CostCenterDetail() {
                       unavailable
                       unavailableText="N/A (MTD)"
                     />
-                  ) : costCenter.yoy_cost_usd != null ? (
+                  ) : yoy != null ? (
                     <DeltaIndicator
-                      current={costCenter.current_cost_usd}
-                      previous={costCenter.yoy_cost_usd}
+                      current={yoy.current}
+                      previous={yoy.previous}
                     />
                   ) : (
                     <DeltaIndicator current={0} previous={0} unavailable />

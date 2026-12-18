@@ -6,7 +6,7 @@ Thank you for your interest in contributing to Dapanoskop! This guide covers the
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) >= 22
+- [Node.js](https://nodejs.org/) >= 24
 - [uv](https://docs.astral.sh/uv/) (Python package manager)
 - Python >= 3.12
 - [OpenTofu](https://opentofu.org/) >= 1.5 (or Terraform >= 1.5)
