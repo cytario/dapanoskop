@@ -5,8 +5,8 @@
 | Document ID         | URS-DP                                     |
 | Product             | Dapanoskop (DP)                            |
 | System Type         | Non-regulated Software                     |
-| Version             | 0.15 (Draft)                               |
-| Date                | 2026-04-21                                 |
+| Version             | 0.16 (Draft)                               |
+| Date                | 2026-12-18                                 |
 
 ---
 
@@ -221,8 +221,8 @@ A Budget Owner views the cost accumulated so far in the current calendar month (
 **[URS-DP-10315] Compare Month-to-Date Costs Against an Equivalent Prior Period**
 A Budget Owner views change annotations when inspecting MTD data that compare the current month's partial spend (e.g., March 1–7) against the same date range of the prior month (e.g., February 1–7), rather than against the prior month's full-month total. This like-for-like partial-month comparison lets the user judge whether spending is running higher or lower than the prior month at the same point in time, removing the distortion that arises when comparing an incomplete month against a full completed month.
 
-**[URS-DP-10316] Distinguish Gross On-Demand Cost From Net Cost After Credits**
-A Budget Owner reviewing the cost report distinguishes the gross on-demand cost of their AWS usage (before credits, RI/Savings Plan amortization, and discount programs are applied) from the net cost actually incurred after those credits and discounts, so that accounts benefiting from AWS credits do not appear as zero-cost and the underlying consumption remains visible for budgeting purposes.
+**[URS-DP-10316] Distinguish On-Demand Cost From Amortized Cost, Unaffected by Credits**
+A Budget Owner reviewing the cost report sees what their AWS usage cost, undisturbed by credits and refunds: an account whose bill is fully covered by AWS credits still shows the cost of the consumption it generated, so the report is usable for budgeting. The Budget Owner can distinguish the on-demand cost of the usage from the amortized cost after RI/Savings Plan amortization and discount programs.
 
 #### 3.1.4 Investigate Cost Anomalies (Macro-Step 4)
 
@@ -315,3 +315,4 @@ A Budget Owner accesses and reviews the cost report on a mobile device (phone or
 | 0.13    | 2026-02-27 | —      | Add like-for-like MTD partial-month comparison requirement (URS-DP-10315) |
 | 0.14    | 2026-02-28 | —      | Add data protection integrity requirement for empty CE responses during re-collection (URS-DP-20402) |
 | 0.15    | 2026-04-21 | —      | Add gross-vs-net cost visibility requirement (URS-DP-10316): Budget Owners distinguish gross on-demand cost from net cost after credits/discounts; add corresponding user requests to Macro-Step 3 |
+| 0.16    | 2026-12-18 | —      | Restate URS-DP-10316 around credit-independent consumption cost: credits and refunds are excluded from the reported figures rather than netted against them, so a credit-covered account still shows its usage cost; the on-demand/amortized distinction remains |
